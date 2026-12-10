@@ -2,6 +2,8 @@
 #include <iostream>
 #include <vector>
 #include <sstream>
+#include <iomanip> 
+# include <algorithm>
 
 using namespace std;
 
@@ -24,6 +26,51 @@ struct Input{
     int num_processes;
     vector<Process> processes;
 };
+
+struct ProcessResult {
+    char name;
+    int start_time; // when it first gets the cpu
+    int finish_time; // when it finishes execution
+    int waiting_time; // time spent waiting in the ready queue
+    int turnaround_time; // total time from arrival to finish (waiting+service)
+};
+
+bool compareArrival(Process a, Process b) {
+    return a.arrival_time < b.arrival_time;
+}
+
+vector <ProcessResult> FCFS(vector<Process> processes){
+
+    vector <ProcessResult> results;
+
+    // sort processes by arrival time
+    stable_sort(processes.begin(), processes.end(), compareArrival);
+
+    // set current time to 0
+    int current_time = 0;
+
+    for (size_t i = 0; i < processes.size(); i++) {
+        ProcessResult result;
+        result.name = processes[i].name;
+
+        // if the process arrives after the current time, move current time to arrival time
+        if (processes[i].arrival_time > current_time) {
+            current_time = processes[i].arrival_time;
+        }
+
+        result.start_time = current_time;
+        result.finish_time = current_time + processes[i].service_time;
+        result.waiting_time = result.start_time - processes[i].arrival_time;
+        result.turnaround_time = result.finish_time - processes[i].arrival_time;
+
+        // update current time to finish time of this process
+        current_time = result.finish_time;
+
+        results.push_back(result);
+    }
+
+    return results;
+}
 
 Input input_parser()
 {
