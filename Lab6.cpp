@@ -34,7 +34,7 @@ struct ProcessResult {
     int finish_time; // when it finishes execution
     int waiting_time; // time spent waiting in the ready queue
     int turnaround_time; // total time from arrival to finish (waiting+service)
-    int remaining_time;
+    int remaining_time;  //remaning time of the service time of the process after preemitting it
 };
 
 bool compareArrival(Process a, Process b) {
@@ -74,6 +74,7 @@ vector <ProcessResult> FCFS(vector<Process> processes){
     return results;
 }
 
+//preemptive algorithm
 vector<ProcessResult> RR(vector<Process> processes, Policy pol)
 {
     int time = 0;
@@ -106,6 +107,7 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
         q.pop();
         result.name = next_p.name;
         result.start_time = time;
+        result.waiting_time = time - next_p.arrival_time;
 
         //run it until if finishes or until the quantem runs out
         int run = min(pol.q, next_p.service_time);
@@ -127,7 +129,100 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
     return results;
 }
 
+//preemptive algorithm
+vector<ProcessResult> SRT(vector<Process> processes){
+    int time = 0;
+    vector<Process> q;
+    vector<ProcessResult> results;
+    while(!processes.empty() || !q.empty()){
+        while(!processes.empty()){
+            Process p = processes.front();
+            if(p.arrival_time > time)
+                break;
 
+            q.push_back(p);
+            processes.erase(processes.begin());
+        }
+
+        if(q.empty()){
+            time++;
+            continue;
+        }
+        
+        stable_sort(q.begin(), q.end(), [](Process a, Process b){return a.service_time < b.service_time;});
+
+        ProcessResult result;
+        Process next_p = q.front();
+        q.erase(q.begin());
+
+        result.name = next_p.name;
+        result.start_time = time;
+        result.waiting_time = time - next_p.arrival_time;
+
+        time = time + 1;
+
+        result.remaining_time = next_p.service_time - 1;
+        result.finish_time = time;
+
+        if(result.remaining_time > 0){
+            next_p.service_time = result.remaining_time;
+            q.push_back(next_p);
+        }
+        results.push_back(result);
+    }
+    return results;
+}
+
+//non-preemptive algorithm
+vector<ProcessResult> HRRT(vector<Process> processes){
+    //RR = 1 + (WaitingTime/ ServiceTime)
+    //waiting time = time - arrival time
+    int time = 0;
+    vector<Process> q;
+    vector<ProcessResult> results;
+    while(!processes.empty() || !q.empty()){
+        while(!processes.empty()){
+            Process p = processes.front();
+            if(p.arrival_time > time)
+                break;
+
+            q.push_back(p);
+            processes.erase(processes.begin());
+        }
+
+        if(q.empty()){
+            time++;
+            continue;
+        }
+
+        double max = 1 + ((time - q[0].arrival_time) / q[0].service_time);
+        int max_index = 0;
+        for(int i = 0; i < q.size(); i++){
+            double rr = 1 + ((time - q[i].arrival_time) / q[i].service_time);
+            if(max < rr){
+                max = rr;
+                max_index = i;
+            }
+        }
+
+        ProcessResult result;
+        Process next_p = q[max_index];
+        q.erase(q.begin() + max_index);
+
+        result.name = next_p.name;
+        result.start_time = time;
+        result.waiting_time = time - next_p.arrival_time;
+
+        time = time + next_p.service_time;
+
+        result.remaining_time = 0;
+        result.finish_time = time;
+        result.turnaround_time = result.waiting_time + next_p.service_time;
+
+        results.push_back(result);
+    }
+    return results;
+}
 
 Input input_parser()
 {
