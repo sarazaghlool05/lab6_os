@@ -84,7 +84,7 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
 
     while (!processes.empty() || !q.empty())
     {
-        // Add all processes that have arrived 
+        // Add all processes that have arrived (for the first run)
         while (!processes.empty())
         {
             Process p = processes.front();
@@ -122,6 +122,11 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
         if (result.remaining_time != 0)
         {
             next_p.service_time = result.remaining_time;
+            //we need to push the new processes before the preemitted one
+             while (!processes.empty() && processes.front().arrival_time <= time) {
+                q.push(processes.front());
+                processes.erase(processes.begin());
+            }
             q.push(next_p);
         }
         //add the result of this process to the results array
@@ -198,10 +203,10 @@ vector<ProcessResult> HRRT(vector<Process> processes){
             continue;
         }
 
-        double max = 1 + ((time - q[0].arrival_time) / q[0].service_time);
+        double max = 1 + ((double)(time - q[0].arrival_time) / q[0].service_time);
         int max_index = 0;
         for(int i = 0; i < q.size(); i++){
-            double rr = 1 + ((time - q[i].arrival_time) / q[i].service_time);
+            double rr = 1 + ((double)(time - q[i].arrival_time) / q[i].service_time);
             if(max < rr){
                 max = rr;
                 max_index = i;
@@ -227,6 +232,7 @@ vector<ProcessResult> HRRT(vector<Process> processes){
     return results;
 }
 
+//preemitive algorithm
 vector <ProcessResult> FB2i(vector<Process> processes){
     int time = 0;
     int flag = 1; //gets sets when all queues are empty
@@ -279,6 +285,11 @@ vector <ProcessResult> FB2i(vector<Process> processes){
             //increase the levels by 1
             if(next_q + 1 >= q.size()){
                 q.resize(q.size() + 1); 
+            }
+            // add new arrivals first
+            while(!processes.empty() && processes.front().arrival_time <= time){
+                q[0].push_back(processes.front());
+                processes.erase(processes.begin());
             }
             q[next_q + 1].push_back(next_p);
             flag = 1;
