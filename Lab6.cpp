@@ -1,10 +1,17 @@
+#include <string>
+#include <iostream>
+#include <vector>
+#include <sstream>
+
+using namespace std;
+
 struct Policy {
     int id;
     int q;
 };
 
 struct Process {
-    int name;
+    char name;
     int arrival_time;
     int service_time;
     int priority;
@@ -18,48 +25,66 @@ struct Input{
     vector<Process> processes;
 };
 
-int main() {
-    Input input;
+Input input_parser()
+{
+    Input in;
+    cin >> in.mode;
 
-    string line;
+    string policiesLine;
+    cin >> policiesLine;
 
-    // 1. Read output mode
-    getline(cin, input.mode);
+    cin >> in.last_instant;
+    cin >> in.num_processes;
 
-    // 2. Read scheduling policies
-    getline(cin, line);
-    config.policies = parsePolicies(line);
+    // policies parsing will go here
+    stringstream ss(policiesLine);      //stringstream let's us treat an string like it's an input (cin)
+    string policy;
+    while (getline(ss, policy, ','))
+    {
+        stringstream policyStream(policy);
+        string id;
+        string q;
 
-    // 3. Read last simulation instant
-    getline(cin, line);
-    config.lastInstant = stoi(line);
+        //if we had 8-2
+        getline(policyStream, id, '-');  //gets 8
+        getline(policyStream, q, '-');  //gets 2
 
-    // 4. Read number of processes
-    getline(cin, line);
-    config.processCount = stoi(line);
-
-    // Determine the process input format
-    bool aging = false;
-
-    for (const Policy& p : config.policies) {
-        if (p.id == 8) {
-            aging = true;
+        Policy p;
+        size_t dash = policy.find('-'); //there is a dash -> get the parameters, no dash -> put q = 0
+        if (dash == string::npos) //string:npos = not found
+        {
+            p.id = stoi(policy);
+            p.q = 0;
         }
+        else
+        {
+            p.id = stoi(policy.substr(0, dash));
+            p.q = stoi(policy.substr(dash + 1));
+        }
+
+        in.policies.push_back(p); //insert policy in the vector
     }
 
-    // 5. Read process descriptions
-    for (int i = 0; i < config.processCount; i++) {
-        getline(cin, line);
+    // process parsing will go here
+    for(int i = 0; i < in.num_processes; i++){
+        string line;
+        cin >> line;
+        stringstream ss(line);
+        string name;
+        string arrival;
+        string service;
 
-        Process p = parseProcess(line, aging);
+        getline(ss, name, ',');
+        getline(ss, arrival, ',');
+        getline(ss, service, ',');
 
-        config.processes.push_back(p);
+        Process p;
+        p.name = name[0];
+        p.arrival_time = stoi(arrival);
+        p.service_time = stoi(service);
+
+        in.processes.push_back(p);
     }
 
-    // For now, inspect the parsed information
-    cerr << "Mode: " << config.mode << endl;
-    cerr << "Policies: " << config.policies.size() << endl;
-    cerr << "Processes: " << config.processes.size() << endl;
-
-    return 0;
+    return in;
 }
