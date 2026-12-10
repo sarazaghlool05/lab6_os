@@ -82,11 +82,10 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
 
     while (!processes.empty() || !q.empty())
     {
-        // Add all processes that have arrived
+        // Add all processes that have arrived 
         while (!processes.empty())
         {
             Process p = processes.front();
-
             if (p.arrival_time > time)
                 break;
 
@@ -94,39 +93,41 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
             processes.erase(processes.begin());
         }
 
-        // No process is ready, so jump to the next arrival
+        // No process is ready, so jump to the next arrival time
         if (q.empty())
         {
             time = processes.front().arrival_time;
             continue;
         }
 
+        //take the first process to be ready out of the queue
         ProcessResult result;
-
         Process next_p = q.front();
         q.pop();
-
         result.name = next_p.name;
         result.start_time = time;
 
+        //run it until if finishes or until the quantem runs out
         int run = min(pol.q, next_p.service_time);
-
+        //update the time
         time = time + run;
-
         result.remaining_time = next_p.service_time - run;
         result.finish_time = time;
 
+        //if the process's service time is not done re insert it in the queue
         if (result.remaining_time != 0)
         {
             next_p.service_time = result.remaining_time;
             q.push(next_p);
         }
-
+        //add the result of this process to the results array
         results.push_back(result);
     }
-
+    //return the array so the output function can map it into the required output format
     return results;
 }
+
+
 
 Input input_parser()
 {
