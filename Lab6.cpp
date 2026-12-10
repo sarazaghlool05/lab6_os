@@ -5,6 +5,7 @@
 #include <iomanip> 
 # include <algorithm>
 #include <queue>
+#include <cmath>
 
 using namespace std;
 
@@ -115,6 +116,7 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
         time = time + run;
         result.remaining_time = next_p.service_time - run;
         result.finish_time = time;
+        result.turnaround_time = result.waiting_time + next_p.service_time;
 
         //if the process's service time is not done re insert it in the queue
         if (result.remaining_time != 0)
@@ -163,6 +165,7 @@ vector<ProcessResult> SRT(vector<Process> processes){
 
         result.remaining_time = next_p.service_time - 1;
         result.finish_time = time;
+        result.turnaround_time = result.waiting_time + next_p.service_time;
 
         if(result.remaining_time > 0){
             next_p.service_time = result.remaining_time;
@@ -219,6 +222,67 @@ vector<ProcessResult> HRRT(vector<Process> processes){
         result.finish_time = time;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
+        results.push_back(result);
+    }
+    return results;
+}
+
+vector <ProcessResult> FB2i(vector<Process> processes){
+    int time = 0;
+    int flag = 1; //gets sets when all queues are empty
+    vector<vector<Process>> q(1);   // starts with level q[0]
+    vector<ProcessResult> results;
+    while(!processes.empty() || flag){
+        while(!processes.empty()){
+            Process p = processes.front();
+            if(p.arrival_time > time)
+                break;
+
+            q[0].push_back(p);
+            processes.erase(processes.begin());
+            flag = 1;
+        }
+
+        int next_q = -1;
+        for(int i = 0; i < q.size(); i++){
+            if (!q[i].empty()){
+                next_q = i;
+                break;
+            }
+        }
+
+        //if index == -1 then all the queues are empty
+        if(next_q == -1){
+            time++;
+            flag = 0;
+            continue;
+        }
+
+        ProcessResult result;
+        Process next_p = q[next_q].front();
+        q[next_q].erase(q[next_q].begin());
+
+        result.name = next_p.name;
+        result.start_time = time;
+        result.waiting_time = time - next_p.arrival_time;
+
+        int quantum = pow(2, next_q);
+        int run = min(quantum, next_p.service_time);
+
+        time = time + run;
+        result.remaining_time = next_p.service_time - run;
+        result.finish_time = time;
+        result.turnaround_time = result.waiting_time + next_p.service_time;
+
+        if(result.remaining_time > 0){
+            next_p.service_time = result.remaining_time;
+            //increase the levels by 1
+            if(next_q + 1 >= q.size()){
+                q.resize(q.size() + 1); 
+            }
+            q[next_q + 1].push_back(next_p);
+            flag = 1;
+        }
         results.push_back(result);
     }
     return results;
