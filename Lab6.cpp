@@ -4,6 +4,7 @@
 #include <sstream>
 #include <iomanip> 
 # include <algorithm>
+#include <queue>
 
 using namespace std;
 
@@ -33,6 +34,7 @@ struct ProcessResult {
     int finish_time; // when it finishes execution
     int waiting_time; // time spent waiting in the ready queue
     int turnaround_time; // total time from arrival to finish (waiting+service)
+    int remaining_time;
 };
 
 bool compareArrival(Process a, Process b) {
@@ -65,6 +67,60 @@ vector <ProcessResult> FCFS(vector<Process> processes){
 
         // update current time to finish time of this process
         current_time = result.finish_time;
+
+        results.push_back(result);
+    }
+
+    return results;
+}
+
+vector<ProcessResult> RR(vector<Process> processes, Policy pol)
+{
+    int time = 0;
+    queue<Process> q;
+    vector<ProcessResult> results;
+
+    while (!processes.empty() || !q.empty())
+    {
+        // Add all processes that have arrived
+        while (!processes.empty())
+        {
+            Process p = processes.front();
+
+            if (p.arrival_time > time)
+                break;
+
+            q.push(p);
+            processes.erase(processes.begin());
+        }
+
+        // No process is ready, so jump to the next arrival
+        if (q.empty())
+        {
+            time = processes.front().arrival_time;
+            continue;
+        }
+
+        ProcessResult result;
+
+        Process next_p = q.front();
+        q.pop();
+
+        result.name = next_p.name;
+        result.start_time = time;
+
+        int run = min(pol.q, next_p.service_time);
+
+        time = time + run;
+
+        result.remaining_time = next_p.service_time - run;
+        result.finish_time = time;
+
+        if (result.remaining_time != 0)
+        {
+            next_p.service_time = result.remaining_time;
+            q.push(next_p);
+        }
 
         results.push_back(result);
     }
