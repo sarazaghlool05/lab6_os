@@ -784,7 +784,7 @@ void printStats(vector<Process> processes, vector<ProcessResult> results, Policy
 
 
     // Printing
-    cout << fixed << setprecision(2);   // set once, stays in effect
+    cout << fixed << setprecision(2);
 
     cout << "Process    |";
     for(size_t i = 0; i < processes.size(); i++)
