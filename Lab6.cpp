@@ -86,7 +86,7 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& run
     queue<Process> q;
     vector<ProcessResult> results;
 
-    while (!processes.empty() || !q.empty())
+    while ((!processes.empty() || !q.empty()) && time < (int)running.size())
     {
         // Add all processes that have arrived (for the first run)
         while (!processes.empty())
@@ -115,7 +115,7 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& run
         result.waiting_time = time - next_p.arrival_time;
 
         //run it until if finishes or until the quantem runs out
-        int run = min(pol.q, next_p.service_time);
+        int run = min({pol.q, next_p.service_time, (int)running.size() - time});
 
         //update the time
         time = time + run;
@@ -162,7 +162,7 @@ vector<ProcessResult> SPN(vector<Process> processes, vector<int>& running){
     vector<Process> q;
     vector<ProcessResult> results;
 
-    while(!processes.empty() || !q.empty()){
+    while((!processes.empty() || !q.empty()) && time < (int)running.size()){
         while(!processes.empty()){
             Process p = processes.front();
             if(p.arrival_time > time)
@@ -269,7 +269,7 @@ vector<ProcessResult> HRRN(vector<Process> processes, vector<int>& running){
     vector<Process> q;
     vector<ProcessResult> results;
 
-    while(!processes.empty() || !q.empty()){
+    while((!processes.empty() || !q.empty()) && time < (int)running.size()){
         while(!processes.empty()){
             Process p = processes.front();
             if(p.arrival_time > time)
@@ -408,7 +408,7 @@ vector <ProcessResult> FB2i(vector<Process> processes, vector<int>& running){
     int flag = 1; //gets sets when all queues are empty
     vector<vector<Process>> q(1);   // starts with level q[0]
     vector<ProcessResult> results;
-    while(!processes.empty() || flag){
+    while((!processes.empty() || flag) && time < (int)running.size()){
         while(!processes.empty()){
             Process p = processes.front();
             if(p.arrival_time > time)
@@ -443,7 +443,7 @@ vector <ProcessResult> FB2i(vector<Process> processes, vector<int>& running){
         result.waiting_time = time - next_p.arrival_time;
 
         int quantum = pow(2, next_q);
-        int run = min(quantum, next_p.service_time);
+        int run = min({quantum, next_p.service_time, (int)running.size() - time});
 
         time = time + run;
         result.remaining_time = next_p.service_time - run;
@@ -616,6 +616,7 @@ Input input_parser()
         p.name = name[0];
         p.arrival_time = stoi(arrival);
         p.service_time = stoi(service);
+        p.priority = stoi(service);
 
         in.processes.push_back(p);
     }
