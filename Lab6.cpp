@@ -82,6 +82,10 @@ vector<ProcessResult> FCFS(vector<Process> processes, int last_instant, vector<i
 //preemptive algorithm
 vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& running)
 {
+    stable_sort(processes.begin(), processes.end(), [](const Process& a, const Process& b) {
+        return a.arrival_time < b.arrival_time;
+    }); 
+
     int time = 0;
     queue<Process> q;
     vector<ProcessResult> results;
@@ -118,9 +122,10 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& run
         int run = min({pol.q, next_p.service_time, (int)running.size() - time});
 
         //update the time
+        //update the time
         time = time + run;
         result.remaining_time = next_p.service_time - run;
-        result.finish_time = time;
+        result.finish_time = (result.remaining_time == 0) ? time : -1;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
         // Mark this process as running during this time slice
@@ -158,6 +163,11 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& run
 
 //Non-preemptive algorithm
 vector<ProcessResult> SPN(vector<Process> processes, vector<int>& running){
+    
+    stable_sort(processes.begin(), processes.end(), [](const Process& a, const Process& b) {
+        return a.arrival_time < b.arrival_time;
+    });
+    
     int time = 0;
     vector<Process> q;
     vector<ProcessResult> results;
@@ -263,6 +273,11 @@ vector<ProcessResult> SRT(vector<Process> processes, int last_instant, vector<in
 
 //non-preemptive algorithm
 vector<ProcessResult> HRRN(vector<Process> processes, vector<int>& running){
+    
+    stable_sort(processes.begin(), processes.end(), [](const Process& a, const Process& b) {
+        return a.arrival_time < b.arrival_time;
+    });
+    
     //RR = 1 + (WaitingTime/ ServiceTime)
     //waiting time = time - arrival time
     int time = 0;
@@ -404,6 +419,11 @@ vector<ProcessResult> FB1(vector<Process> processes, int last_instant, vector<in
 
 //preemitive algorithm
 vector <ProcessResult> FB2i(vector<Process> processes, vector<int>& running){
+    
+    stable_sort(processes.begin(), processes.end(), [](const Process& a, const Process& b) {
+        return a.arrival_time < b.arrival_time;
+    });
+
     int time = 0;
     int flag = 1; //gets sets when all queues are empty
     vector<vector<Process>> q(1);   // starts with level q[0]
@@ -447,12 +467,12 @@ vector <ProcessResult> FB2i(vector<Process> processes, vector<int>& running){
 
         time = time + run;
         result.remaining_time = next_p.service_time - run;
-        result.finish_time = time;
+        result.finish_time = (result.remaining_time == 0) ? time : -1;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
         // Mark this process as running during its execution
         for(int t = result.start_time;
-            t < result.finish_time && t < running.size();
+            t < time && t < (int)running.size();
             t++)
         {
             running[t] = result.name;
@@ -460,16 +480,24 @@ vector <ProcessResult> FB2i(vector<Process> processes, vector<int>& running){
 
         if(result.remaining_time > 0){
             next_p.service_time = result.remaining_time;
-            //increase the levels by 1
-            if(next_q + 1 >= q.size()){
-                q.resize(q.size() + 1); 
-            }
             // add new arrivals first
             while(!processes.empty() && processes.front().arrival_time <= time){
                 q[0].push_back(processes.front());
                 processes.erase(processes.begin());
             }
-            q[next_q + 1].push_back(next_p);
+            // only demote if another process is waiting in any queue
+            bool others_ready = false;
+            for (size_t i = 0; i < q.size(); i++) {
+                if (!q[i].empty()) {
+                    others_ready = true;
+                    break;
+                }
+            }
+            int target_q = others_ready ? (next_q + 1) : next_q;
+            if(target_q >= (int)q.size()){
+                q.resize(target_q + 1); 
+            }
+            q[target_q].push_back(next_p);
             flag = 1;
         }
         results.push_back(result);
