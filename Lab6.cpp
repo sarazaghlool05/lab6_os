@@ -136,8 +136,8 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
     return results;
 }
 
-//preemptive algorithm
-vector<ProcessResult> SRT(vector<Process> processes){
+//Non-preemptive algorithm
+vector<ProcessResult> SPN(vector<Process> processes){
     int time = 0;
     vector<Process> q;
     vector<ProcessResult> results;
@@ -166,23 +166,19 @@ vector<ProcessResult> SRT(vector<Process> processes){
         result.start_time = time;
         result.waiting_time = time - next_p.arrival_time;
 
-        time = time + 1;
+        time = time + next_p.service_time;
 
-        result.remaining_time = next_p.service_time - 1;
+        result.remaining_time = 0;
         result.finish_time = time;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
-        if(result.remaining_time > 0){
-            next_p.service_time = result.remaining_time;
-            q.push_back(next_p);
-        }
         results.push_back(result);
     }
     return results;
 }
 
 //non-preemptive algorithm
-vector<ProcessResult> HRRT(vector<Process> processes){
+vector<ProcessResult> HRRN(vector<Process> processes){
     //RR = 1 + (WaitingTime/ ServiceTime)
     //waiting time = time - arrival time
     int time = 0;
