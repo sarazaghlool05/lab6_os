@@ -131,7 +131,7 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& run
         // Mark this process as running during this time slice
         // We use next_p.name here, so printTrace should compare names.
         for (int t = result.start_time;
-             t < result.finish_time && t < running.size();
+             t < time && t < (int)running.size();
              t++)
         {
             running[t] = next_p.name;
