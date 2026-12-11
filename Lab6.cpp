@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <queue>
 #include <cmath>
+#include <iomanip>
 
 using namespace std;
 
@@ -571,4 +572,128 @@ Input input_parser()
     }
 
     return in;
+}
+
+void printPolicyName(int id) {
+    switch (id) {
+        case 1: cout << "FCFS"; break;
+        case 2: cout << "RR";   break;
+        case 3: cout << "SPN";  break;
+        case 4: cout << "SRT";  break;
+        case 5: cout << "HRRN"; break;
+        case 6: cout << "FB-1"; break;
+        case 7: cout << "FB-2i"; break;
+        case 8: cout << "Aging"; break;
+        default: cout << "Unknown policy"; break;
+    }
+}
+
+void printTrace(vector<Process> processes, vector<ProcessResult> results, Policy pol, int last_instant){
+    
+}
+
+void printStats(vector<Process> processes, vector<ProcessResult> results, Policy pol){
+
+    vector<int> turnarounds;
+    vector<double> normturns;
+    vector<int> finishes;
+
+    printPolicyName(pol.id);
+
+    if (pol.id == 2)
+        cout << "-" << pol.q;
+
+    cout << '\n';
+
+    // Calculate values
+    for(int i = 0; i < processes.size(); i++){
+
+        Process p = processes[i];
+
+        vector<ProcessResult> result_per_process;
+
+        //get all results of this process
+        for(int j = 0; j < results.size(); j++){
+            if(p.name == results[j].name)
+                result_per_process.push_back(results[j]);
+        }
+
+        int finish_time = result_per_process[result_per_process.size() - 1].finish_time; //the last result is when the process finished
+
+        int turnaround_time = finish_time - p.arrival_time;
+        int waiting_time = turnaround_time - p.service_time;
+        double normturn = (double)turnaround_time / p.service_time;
+
+        finishes.push_back(finish_time);
+        turnarounds.push_back(turnaround_time);
+        normturns.push_back(normturn);
+    }
+
+    // Calculate means
+    double turnaround_mean = 0;
+    for(int i = 0; i < turnarounds.size(); i++)
+        turnaround_mean += turnarounds[i];
+    turnaround_mean /= turnarounds.size();
+
+    double normturn_mean = 0;
+    for(int i = 0; i < normturns.size(); i++)
+        normturn_mean += normturns[i];
+    normturn_mean /= normturns.size();
+
+
+    // Printing
+    cout << fixed << setprecision(2);   // set once, stays in effect
+
+    cout << "Process    |";
+    for(size_t i = 0; i < processes.size(); i++)
+        cout << "  " << processes[i].name << "  |";
+    cout << '\n';
+
+    cout << "Arrival    |";
+    for(size_t i = 0; i < processes.size(); i++)
+        cout << setw(3) << processes[i].arrival_time << "  |";
+    cout << '\n';
+
+    cout << "Service    |";
+    for(size_t i = 0; i < processes.size(); i++)
+        cout << setw(3) << processes[i].service_time << "  |";
+    cout << " Mean|\n";
+
+    cout << "Finish     |";
+    for(size_t i = 0; i < finishes.size(); i++)
+        cout << setw(3) << finishes[i] << "  |";
+    cout << "-----|\n";
+
+    cout << "Turnaround |";
+    for(size_t i = 0; i < turnarounds.size(); i++)
+        cout << setw(3) << turnarounds[i] << "  |";
+    cout << setw(5) << turnaround_mean << "|\n";
+
+    cout << "NormTurn   |";
+    for(size_t i = 0; i < normturns.size(); i++)
+        cout << setw(5) << normturns[i] << "|";
+    cout << setw(5) << normturn_mean << "|\n";
+}
+
+int main()
+{
+    Input in = input_parser();
+
+    for(int i = 0; i < in.policies.size(); i++)
+    {
+        Policy pol = in.policies[i];
+
+        vector<ProcessResult> results;
+        vector<int> running;
+
+        if(pol.id == 1)
+            results = FCFS(in.processes, in.last_instant, running);
+
+        // add the other algorithms later
+
+        if(in.mode == "stats")
+            printStats(in.processes, results, pol);
+    }
+
+    return 0;
 }
