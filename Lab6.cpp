@@ -139,6 +139,47 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
     return results;
 }
 
+//Non-preemptive algorithm
+vector<ProcessResult> SPN(vector<Process> processes){
+    int time = 0;
+    vector<Process> q;
+    vector<ProcessResult> results;
+    while(!processes.empty() || !q.empty()){
+        while(!processes.empty()){
+            Process p = processes.front();
+            if(p.arrival_time > time)
+                break;
+
+            q.push_back(p);
+            processes.erase(processes.begin());
+        }
+
+        if(q.empty()){
+            time++;
+            continue;
+        }
+        
+        stable_sort(q.begin(), q.end(), [](Process a, Process b){return a.service_time < b.service_time;});
+
+        ProcessResult result;
+        Process next_p = q.front();
+        q.erase(q.begin());
+
+        result.name = next_p.name;
+        result.start_time = time;
+        result.waiting_time = time - next_p.arrival_time;
+
+        time = time + next_p.service_time;
+
+        result.remaining_time = 0;
+        result.finish_time = time;
+        result.turnaround_time = result.waiting_time + next_p.service_time;
+
+        results.push_back(result);
+    }
+    return results;
+}
+
 // SRT: preemptive, runs the process with the least remaining time
 // tie -> the one that arrived earlier
 vector<ProcessResult> SRT(vector<Process> processes, int last_instant, vector<int>& running)
@@ -191,7 +232,7 @@ vector<ProcessResult> SRT(vector<Process> processes, int last_instant, vector<in
 }
 
 //non-preemptive algorithm
-vector<ProcessResult> HRRT(vector<Process> processes){
+vector<ProcessResult> HRRN(vector<Process> processes){
     //RR = 1 + (WaitingTime/ ServiceTime)
     //waiting time = time - arrival time
     int time = 0;
@@ -479,7 +520,7 @@ Input input_parser()
     cin >> in.last_instant;
     cin >> in.num_processes;
 
-    // policies parsing will go here
+    // policies parsing
     stringstream ss(policiesLine);      //stringstream let's us treat an string like it's an input (cin)
     string policy;
     while (getline(ss, policy, ','))
@@ -508,7 +549,7 @@ Input input_parser()
         in.policies.push_back(p); //insert policy in the vector
     }
 
-    // process parsing will go here
+    // process parsing
     for(int i = 0; i < in.num_processes; i++){
         string line;
         cin >> line;
