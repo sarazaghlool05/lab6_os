@@ -3,26 +3,26 @@
 #include <vector>
 #include <sstream>
 #include <iomanip> 
-# include <algorithm>
+#include <algorithm>
 #include <queue>
 #include <cmath>
 
 using namespace std;
 
 struct Policy {
-    int id;
-    int q;
+    int id; // policy number (1-8)
+    int q; // quantum, 0 if not needed
 };
 
 struct Process {
     char name;
     int arrival_time;
     int service_time;
-    int priority;
+    int priority; // only used by Aging
 };
 
-struct Input{
-    string mode;
+struct Input {
+    string mode; // "trace" or "stats"
     vector<Policy> policies;
     int last_instant;
     int num_processes;
@@ -31,45 +31,48 @@ struct Input{
 
 struct ProcessResult {
     char name;
-    int start_time; // when it first gets the cpu
-    int finish_time; // when it finishes execution
-    int waiting_time; // time spent waiting in the ready queue
-    int turnaround_time; // total time from arrival to finish (waiting+service)
-    int remaining_time;  //remaning time of the service time of the process after preemitting it
+    int start_time; // first time it gets the CPU (-1 = never ran)
+    int finish_time; // -1 = not finished
+    int waiting_time; // turnaround - service
+    int turnaround_time; // finish - arrival
+    int remaining_time; // service time left (SRT, FB)
 };
 
-bool compareArrival(Process a, Process b) {
-    return a.arrival_time < b.arrival_time;
-}
+// FCFS: non-preemptive, processes run in order of arrival
+vector<ProcessResult> FCFS(vector<Process> processes, int last_instant, vector<int>& running)
+{
+    int n = processes.size();
+    vector<ProcessResult> results(n);
+    running.assign(last_instant, -1);
 
-vector <ProcessResult> FCFS(vector<Process> processes){
+    // sort indices by arrival so results stay in input order
+    vector<int> order(n);
+    for (int i = 0; i < n; i++)
+        order[i] = i;
+    stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        return processes[a].arrival_time < processes[b].arrival_time;
+    });
 
-    vector <ProcessResult> results;
-
-    // sort processes by arrival time
-    stable_sort(processes.begin(), processes.end(), compareArrival);
-
-    // set current time to 0
     int current_time = 0;
 
-    for (size_t i = 0; i < processes.size(); i++) {
-        ProcessResult result;
-        result.name = processes[i].name;
+    for (int i = 0; i < n; i++) {
+        int idx = order[i];
+        ProcessResult &result = results[idx];
+        result.name = processes[idx].name;
 
-        // if the process arrives after the current time, move current time to arrival time
-        if (processes[i].arrival_time > current_time) {
-            current_time = processes[i].arrival_time;
-        }
+        // CPU is idle until the process arrives
+        if (processes[idx].arrival_time > current_time)
+            current_time = processes[idx].arrival_time;
 
         result.start_time = current_time;
-        result.finish_time = current_time + processes[i].service_time;
-        result.waiting_time = result.start_time - processes[i].arrival_time;
-        result.turnaround_time = result.finish_time - processes[i].arrival_time;
+        result.finish_time = current_time + processes[idx].service_time;
+        result.waiting_time = result.start_time - processes[idx].arrival_time;
+        result.turnaround_time = result.finish_time - processes[idx].arrival_time;
 
-        // update current time to finish time of this process
+        for (int t = result.start_time; t < result.finish_time && t < last_instant; t++)
+            running[t] = idx;
+
         current_time = result.finish_time;
-
-        results.push_back(result);
     }
 
     return results;
@@ -136,48 +139,54 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
     return results;
 }
 
-//preemptive algorithm
-vector<ProcessResult> SRT(vector<Process> processes){
-    int time = 0;
-    vector<Process> q;
-    vector<ProcessResult> results;
-    while(!processes.empty() || !q.empty()){
-        while(!processes.empty()){
-            Process p = processes.front();
-            if(p.arrival_time > time)
-                break;
+// SRT: preemptive, runs the process with the least remaining time
+// tie -> the one that arrived earlier
+vector<ProcessResult> SRT(vector<Process> processes, int last_instant, vector<int>& running)
+{
+    int n = processes.size();
+    vector<ProcessResult> results(n);
 
-            q.push_back(p);
-            processes.erase(processes.begin());
-        }
-
-        if(q.empty()){
-            time++;
-            continue;
-        }
-        
-        stable_sort(q.begin(), q.end(), [](Process a, Process b){return a.service_time < b.service_time;});
-
-        ProcessResult result;
-        Process next_p = q.front();
-        q.erase(q.begin());
-
-        result.name = next_p.name;
-        result.start_time = time;
-        result.waiting_time = time - next_p.arrival_time;
-
-        time = time + 1;
-
-        result.remaining_time = next_p.service_time - 1;
-        result.finish_time = time;
-        result.turnaround_time = result.waiting_time + next_p.service_time;
-
-        if(result.remaining_time > 0){
-            next_p.service_time = result.remaining_time;
-            q.push_back(next_p);
-        }
-        results.push_back(result);
+    for (int i = 0; i < n; i++) {
+        results[i].remaining_time = processes[i].service_time;
+        results[i].name = processes[i].name;
+        results[i].start_time = -1;
+        results[i].finish_time = -1;
+        results[i].waiting_time = 0;
+        results[i].turnaround_time = 0;
     }
+
+    running.assign(last_instant, -1);
+
+    for (int t = 0; t < last_instant; t++) {
+        // pick the arrived, unfinished process with the least remaining time
+        int best = -1;
+        for (int i = 0; i < n; i++) {
+            if (processes[i].arrival_time <= t && results[i].remaining_time > 0) {
+                if (best == -1 ||
+                    results[i].remaining_time < results[best].remaining_time ||
+                    (results[i].remaining_time == results[best].remaining_time &&
+                     processes[i].arrival_time < processes[best].arrival_time)) {
+                    best = i;
+                }
+            }
+        }
+
+        if (best == -1)
+            continue;   // CPU idle
+
+        running[t] = best;
+        if (results[best].start_time == -1)
+            results[best].start_time = t;
+
+        results[best].remaining_time--;
+
+        if (results[best].remaining_time == 0) {
+            results[best].finish_time = t + 1;
+            results[best].turnaround_time = results[best].finish_time - processes[best].arrival_time;
+            results[best].waiting_time = results[best].turnaround_time - processes[best].service_time;
+        }
+    }
+
     return results;
 }
 
@@ -229,6 +238,84 @@ vector<ProcessResult> HRRT(vector<Process> processes){
 
         results.push_back(result);
     }
+    return results;
+}
+
+// FB-1: multilevel feedback, quantum 1
+// new arrivals go to level 0; after each run a process is demoted
+// one level, unless no other process is ready
+vector<ProcessResult> FB1(vector<Process> processes, int last_instant, vector<int>& running)
+{
+    int n = processes.size();
+    vector<int> level(n, 0);
+    vector<ProcessResult> results(n);
+
+    for (int i = 0; i < n; i++) {
+        results[i].remaining_time = processes[i].service_time;
+        results[i].name = processes[i].name;
+        results[i].start_time = -1;
+        results[i].finish_time = -1;
+        results[i].waiting_time = 0;
+        results[i].turnaround_time = 0;
+    }
+
+    running.assign(last_instant, -1);
+
+    vector<queue<int>> queues(1); // queues[k] = ready queue of level k
+    int last = -1; // process that ran last tick and isn't finished
+
+    for (int t = 0; t < last_instant; t++) {
+        // new arrivals enter level 0
+        for (int i = 0; i < n; i++) {
+            if (processes[i].arrival_time == t) {
+                level[i] = 0;
+                queues[0].push(i);
+            }
+        }
+
+        // put back the process that just ran
+        if (last != -1) {
+            bool othersReady = false;
+            for (auto &q : queues)
+                if (!q.empty()) { othersReady = true; break; }
+
+            if (othersReady)
+                level[last]++; // demote only if someone else is waiting
+
+            if (level[last] >= (int)queues.size())
+                queues.resize(level[last] + 1);
+            queues[level[last]].push(last);
+            last = -1;
+        }
+
+        // pick from the highest non-empty queue
+        int current = -1;
+        for (auto &q : queues) {
+            if (!q.empty()) {
+                current = q.front();
+                q.pop();
+                break;
+            }
+        }
+
+        if (current == -1)
+            continue; // CPU idle
+
+        running[t] = current;
+        if (results[current].start_time == -1)
+            results[current].start_time = t;
+
+        results[current].remaining_time--;
+
+        if (results[current].remaining_time == 0) {
+            results[current].finish_time = t + 1;
+            results[current].turnaround_time = results[current].finish_time - processes[current].arrival_time;
+            results[current].waiting_time = results[current].turnaround_time - processes[current].service_time;
+        } else {
+            last = current;
+        }
+    }
+
     return results;
 }
 
@@ -296,6 +383,88 @@ vector <ProcessResult> FB2i(vector<Process> processes){
         }
         results.push_back(result);
     }
+    return results;
+}
+
+// Aging: every q units, ready processes get priority + 1
+// the running one is reset to its initial priority, then the highest priority runs
+// tie -> the one waiting longest. Processes never finish.
+vector<ProcessResult> Aging(vector<Process> processes, int last_instant, int q, vector<int>& running)
+{
+    int n = processes.size();
+    vector<ProcessResult> results(n);
+    vector<int> priority(n); // current priority
+    vector<bool> inReady(n, false); // waiting in the ready list?
+    vector<int> joinOrder(n, 0); // smaller = waiting longer
+    int joinCounter = 0;
+
+    for (int i = 0; i < n; i++) {
+        results[i].name = processes[i].name;
+        results[i].start_time = -1;
+        results[i].finish_time = -1;
+        results[i].waiting_time = 0;
+        results[i].turnaround_time = 0;
+        priority[i] = processes[i].priority;
+    }
+
+    running.assign(last_instant, -1);
+
+    int current = -1; // running process
+    int used = 0; // time used of its quantum
+
+    for (int t = 0; t < last_instant; t++) {
+        // new arrivals join the ready list
+        for (int i = 0; i < n; i++) {
+            if (processes[i].arrival_time == t) {
+                priority[i] = processes[i].priority;
+                inReady[i] = true;
+                joinOrder[i] = joinCounter++;
+            }
+        }
+
+        // scheduler runs when CPU is free or quantum is over
+        if (current == -1 || used == q) {
+            // age the ready processes
+            for (int i = 0; i < n; i++)
+                if (inReady[i])
+                    priority[i]++;
+
+            // reset the running process and put it back
+            if (current != -1) {
+                priority[current] = processes[current].priority;
+                inReady[current] = true;
+                joinOrder[current] = joinCounter++;
+                current = -1;
+            }
+
+            // pick the highest priority
+            int best = -1;
+            for (int i = 0; i < n; i++) {
+                if (!inReady[i])
+                    continue;
+                if (best == -1 ||
+                    priority[i] > priority[best] ||
+                    (priority[i] == priority[best] && joinOrder[i] < joinOrder[best])) {
+                    best = i;
+                }
+            }
+
+            if (best != -1) {
+                inReady[best] = false;
+                current = best;
+                used = 0;
+            }
+        }
+
+        if (current == -1)
+            continue;
+
+        running[t] = current;
+        if (results[current].start_time == -1)
+            results[current].start_time = t;
+        used++;
+    }
+
     return results;
 }
 
