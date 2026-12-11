@@ -71,7 +71,7 @@ vector<ProcessResult> FCFS(vector<Process> processes, int last_instant, vector<i
         result.turnaround_time = result.finish_time - processes[idx].arrival_time;
 
         for (int t = result.start_time; t < result.finish_time && t < last_instant; t++)
-            running[t] = idx;
+            running[t] = processes[idx].name;
 
         current_time = result.finish_time;
     }
@@ -80,7 +80,7 @@ vector<ProcessResult> FCFS(vector<Process> processes, int last_instant, vector<i
 }
 
 //preemptive algorithm
-vector<ProcessResult> RR(vector<Process> processes, Policy pol)
+vector<ProcessResult> RR(vector<Process> processes, Policy pol, vector<int>& running)
 {
     int time = 0;
     queue<Process> q;
@@ -116,35 +116,52 @@ vector<ProcessResult> RR(vector<Process> processes, Policy pol)
 
         //run it until if finishes or until the quantem runs out
         int run = min(pol.q, next_p.service_time);
+
         //update the time
         time = time + run;
         result.remaining_time = next_p.service_time - run;
         result.finish_time = time;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
+        // Mark this process as running during this time slice
+        // We use next_p.name here, so printTrace should compare names.
+        for (int t = result.start_time;
+             t < result.finish_time && t < running.size();
+             t++)
+        {
+            running[t] = next_p.name;
+        }
+
         //if the process's service time is not done re insert it in the queue
         if (result.remaining_time != 0)
         {
             next_p.service_time = result.remaining_time;
+
             //we need to push the new processes before the preemitted one
-             while (!processes.empty() && processes.front().arrival_time <= time) {
+            while (!processes.empty() &&
+                   processes.front().arrival_time <= time)
+            {
                 q.push(processes.front());
                 processes.erase(processes.begin());
             }
+
             q.push(next_p);
         }
+
         //add the result of this process to the results array
         results.push_back(result);
     }
+
     //return the array so the output function can map it into the required output format
     return results;
 }
 
 //Non-preemptive algorithm
-vector<ProcessResult> SPN(vector<Process> processes){
+vector<ProcessResult> SPN(vector<Process> processes, vector<int>& running){
     int time = 0;
     vector<Process> q;
     vector<ProcessResult> results;
+
     while(!processes.empty() || !q.empty()){
         while(!processes.empty()){
             Process p = processes.front();
@@ -160,7 +177,10 @@ vector<ProcessResult> SPN(vector<Process> processes){
             continue;
         }
         
-        stable_sort(q.begin(), q.end(), [](Process a, Process b){return a.service_time < b.service_time;});
+        stable_sort(q.begin(), q.end(),
+            [](Process a, Process b){
+                return a.service_time < b.service_time;
+            });
 
         ProcessResult result;
         Process next_p = q.front();
@@ -176,8 +196,17 @@ vector<ProcessResult> SPN(vector<Process> processes){
         result.finish_time = time;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
+        // Mark this process as running for its whole execution
+        for (int t = result.start_time;
+             t < result.finish_time && t < running.size();
+             t++)
+        {
+            running[t] = next_p.name;
+        }
+
         results.push_back(result);
     }
+
     return results;
 }
 
@@ -216,7 +245,7 @@ vector<ProcessResult> SRT(vector<Process> processes, int last_instant, vector<in
         if (best == -1)
             continue;   // CPU idle
 
-        running[t] = best;
+        running[t] = processes[best].name;
         if (results[best].start_time == -1)
             results[best].start_time = t;
 
@@ -233,12 +262,13 @@ vector<ProcessResult> SRT(vector<Process> processes, int last_instant, vector<in
 }
 
 //non-preemptive algorithm
-vector<ProcessResult> HRRN(vector<Process> processes){
+vector<ProcessResult> HRRN(vector<Process> processes, vector<int>& running){
     //RR = 1 + (WaitingTime/ ServiceTime)
     //waiting time = time - arrival time
     int time = 0;
     vector<Process> q;
     vector<ProcessResult> results;
+
     while(!processes.empty() || !q.empty()){
         while(!processes.empty()){
             Process p = processes.front();
@@ -256,8 +286,10 @@ vector<ProcessResult> HRRN(vector<Process> processes){
 
         double max = 1 + ((double)(time - q[0].arrival_time) / q[0].service_time);
         int max_index = 0;
+
         for(int i = 0; i < q.size(); i++){
             double rr = 1 + ((double)(time - q[i].arrival_time) / q[i].service_time);
+
             if(max < rr){
                 max = rr;
                 max_index = i;
@@ -278,8 +310,17 @@ vector<ProcessResult> HRRN(vector<Process> processes){
         result.finish_time = time;
         result.turnaround_time = result.waiting_time + next_p.service_time;
 
+        // Mark this process as running during its execution
+        for(int t = result.start_time;
+            t < result.finish_time && t < running.size();
+            t++)
+        {
+            running[t] = result.name;
+        }
+
         results.push_back(result);
     }
+
     return results;
 }
 
@@ -343,7 +384,7 @@ vector<ProcessResult> FB1(vector<Process> processes, int last_instant, vector<in
         if (current == -1)
             continue; // CPU idle
 
-        running[t] = current;
+        running[t] = processes[current].name;
         if (results[current].start_time == -1)
             results[current].start_time = t;
 
@@ -362,7 +403,7 @@ vector<ProcessResult> FB1(vector<Process> processes, int last_instant, vector<in
 }
 
 //preemitive algorithm
-vector <ProcessResult> FB2i(vector<Process> processes){
+vector <ProcessResult> FB2i(vector<Process> processes, vector<int>& running){
     int time = 0;
     int flag = 1; //gets sets when all queues are empty
     vector<vector<Process>> q(1);   // starts with level q[0]
@@ -408,6 +449,14 @@ vector <ProcessResult> FB2i(vector<Process> processes){
         result.remaining_time = next_p.service_time - run;
         result.finish_time = time;
         result.turnaround_time = result.waiting_time + next_p.service_time;
+
+        // Mark this process as running during its execution
+        for(int t = result.start_time;
+            t < result.finish_time && t < running.size();
+            t++)
+        {
+            running[t] = result.name;
+        }
 
         if(result.remaining_time > 0){
             next_p.service_time = result.remaining_time;
@@ -501,7 +550,7 @@ vector<ProcessResult> Aging(vector<Process> processes, int last_instant, int q, 
         if (current == -1)
             continue;
 
-        running[t] = current;
+        running[t] = processes[current].name;
         if (results[current].start_time == -1)
             results[current].start_time = t;
         used++;
@@ -587,9 +636,66 @@ void printPolicyName(int id) {
         default: cout << "Unknown policy"; break;
     }
 }
+void printTrace(vector<Process> processes, vector<ProcessResult> results, vector<int> running, Policy pol, int last_instant)
+{
+    printPolicyName(pol.id);
+    // RR also needs its quantum in the policy name
+    if(pol.id == 2)
+        cout << "-" << pol.q;
+    cout << "  ";
 
-void printTrace(vector<Process> processes, vector<ProcessResult> results, Policy pol, int last_instant){
-    
+    // Print the timeline
+    for(int i = 0; i < last_instant; i++)
+        cout << i % 10 << " "; //from 0 to 9
+    cout << '\n';
+
+    // Print the separator line
+    // Each time unit takes 2 characters: "*|" or ".|" or " |"
+    // The process name and "|": 6 characters
+    int line_length = 6 + (last_instant * 2);
+    for(int i = 0; i < line_length; i++)
+        cout << "-";
+    cout << '\n';
+
+    // Print one row for every process
+    for(int i = 0; i < processes.size(); i++)
+    {
+        cout << processes[i].name << "     |";
+
+        // Find the final finish time of this process
+        int finish_time = 0;
+        for(int j = 0; j < results.size(); j++)
+        {
+            if(results[j].name == processes[i].name)
+                finish_time = results[j].finish_time;
+        }
+
+        // Print the state of the process at every time unit
+        for(int t = 0; t < last_instant; t++)
+        {
+            // The process has not arrived yet
+            if(t < processes[i].arrival_time){
+                cout << " |";
+            }
+            // The process has already finished
+            else if(t >= finish_time){
+                cout << " |";
+            }
+            // The process is running at this time
+            else if(t < running.size() && running[t] == processes[i].name){
+                cout << "*|";
+            }
+            // The process has arrived but is waiting
+            else{
+                cout << ".|";
+            }
+        }
+        cout << '\n';
+    }
+    // Print the bottom separator line
+    for(int i = 0; i < line_length; i++)
+        cout << "-";
+    cout << '\n';
 }
 
 void printStats(vector<Process> processes, vector<ProcessResult> results, Policy pol){
@@ -684,14 +790,22 @@ int main()
         Policy pol = in.policies[i];
 
         vector<ProcessResult> results;
-        vector<int> running;
+        vector<int> running(in.last_instant, -1);
 
-        if(pol.id == 1)
-            results = FCFS(in.processes, in.last_instant, running);
+        switch(pol.id){
+            case 1: results = FCFS(in.processes, in.last_instant, running); break;
+            case 2: results = RR(in.processes, pol, running); break;
+            case 3: results = SPN(in.processes, running); break;
+            case 4: results = SRT(in.processes, in.last_instant, running); break;
+            case 5: results = HRRN(in.processes, running); break;
+            case 6: results = FB1(in.processes, in.last_instant, running); break;
+            case 7: results = FB2i(in.processes, running); break;
+            case 8: results = Aging(in.processes, in.last_instant, pol.q, running); break;
+        }
 
-        // add the other algorithms later
-
-        if(in.mode == "stats")
+        if(in.mode == "trace")
+            printTrace(in.processes, results, running, pol, in.last_instant);
+        else
             printStats(in.processes, results, pol);
     }
 
