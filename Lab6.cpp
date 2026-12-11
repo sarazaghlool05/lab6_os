@@ -636,23 +636,30 @@ void printPolicyName(int id) {
         default: cout << "Unknown policy"; break;
     }
 }
+
 void printTrace(vector<Process> processes, vector<ProcessResult> results, vector<int> running, Policy pol, int last_instant)
 {
     printPolicyName(pol.id);
     // RR also needs its quantum in the policy name
     if(pol.id == 2)
         cout << "-" << pol.q;
-    cout << "  ";
+
+    //pad the policy name to 6 characters
+    int name_length = 4;                          // FCFS, HRRN, FB-1
+    if(pol.id == 2) name_length = 3 + to_string(pol.q).size();
+    if(pol.id == 3 || pol.id == 4) name_length = 3;   // SPN, SRT
+    if(pol.id == 7 || pol.id == 8) name_length = 5;   // FB-2i, Aging
+    for(int i = name_length; i < 6; i++)
+        cout << " ";
 
     // Print the timeline
-    for(int i = 0; i < last_instant; i++)
+    for(int i = 0; i <= last_instant; i++)        // CHANGED: <=
         cout << i % 10 << " "; //from 0 to 9
     cout << '\n';
 
     // Print the separator line
     // Each time unit takes 2 characters: "*|" or ".|" or " |"
-    // The process name and "|": 6 characters
-    int line_length = 6 + (last_instant * 2);
+    int line_length = 8 + (last_instant * 2);
     for(int i = 0; i < line_length; i++)
         cout << "-";
     cout << '\n';
@@ -678,7 +685,7 @@ void printTrace(vector<Process> processes, vector<ProcessResult> results, vector
                 cout << " |";
             }
             // The process has already finished
-            else if(t >= finish_time){
+            else if(finish_time != -1 && t >= finish_time){   //-1 = never finishes (Aging)
                 cout << " |";
             }
             // The process is running at this time
@@ -690,12 +697,12 @@ void printTrace(vector<Process> processes, vector<ProcessResult> results, vector
                 cout << ".|";
             }
         }
-        cout << '\n';
+        cout << " \n";                           
     }
     // Print the bottom separator line
     for(int i = 0; i < line_length; i++)
         cout << "-";
-    cout << '\n';
+    cout << "\n\n";                              
 }
 
 void printStats(vector<Process> processes, vector<ProcessResult> results, Policy pol){
@@ -779,6 +786,7 @@ void printStats(vector<Process> processes, vector<ProcessResult> results, Policy
     for(size_t i = 0; i < normturns.size(); i++)
         cout << setw(5) << normturns[i] << "|";
     cout << setw(5) << normturn_mean << "|\n";
+    cout << '\n';
 }
 
 int main()
